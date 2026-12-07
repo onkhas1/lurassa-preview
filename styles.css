@@ -1,5 +1,3 @@
-@import url("fonts.css");
-
 /* Palette taken from the restaurant's own rooms:
    cream tablecloths, sage-mint walls, olive wall panels, brass chandeliers, burgundy chairs */
 :root {
@@ -7,8 +5,9 @@
   --cream-2: #efe8db;
   --sage: #e1e6dc;
   --sage-2: #c9d1c3;
-  --olive: #3e4638;
-  --olive-deep: #2f362a;
+  --brand-green: #046a38; /* Pantone 349 C, sRGB */
+  --olive: var(--brand-green);
+  --olive-deep: var(--brand-green);
   --brass: #a8864f;
   --brass-2: #d8bb84;
   --brass-ink: #866634;
@@ -19,8 +18,8 @@
   --on-olive-2: #d4d8ca;
   --line: rgba(168, 134, 79, .45);
 
-  --display: "Prata", Georgia, serif;
-  --text: "Manrope", system-ui, sans-serif;
+  --display: "Monomakh", Georgia, serif;
+  --text: "PT Serif", Georgia, serif;
 
   --gutter: clamp(16px, 5vw, 56px);
   --max: 1240px;
@@ -46,10 +45,11 @@ section[id] { scroll-margin-top: 76px; }
 
 .wrap { max-width: var(--max); margin: 0 auto; padding: 0 var(--gutter); }
 
-h1, h2, h3 { font-family: var(--display); font-weight: 400; margin: 0; letter-spacing: -.01em; text-wrap: balance; }
+h1, h2, h3 { margin: 0; letter-spacing: -.01em; text-wrap: balance; }
+h1, h2 { font-family: var(--display); font-weight: 400; }
 h1 { font-size: clamp(38px, 8.4vw, 76px); line-height: 1.12; }
 h2 { font-size: clamp(30px, 5.4vw, 52px); line-height: 1.15; }
-h3 { font-size: clamp(22px, 3vw, 28px); line-height: 1.3; }
+h3 { font-family: var(--text); font-weight: 700; font-size: clamp(22px, 3vw, 28px); line-height: 1.3; }
 p { margin: 0; max-width: 62ch; text-wrap: pretty; }
 .lead { font-size: clamp(18px, 2vw, 20px); line-height: 1.6; color: var(--ink-2); }
 
@@ -233,19 +233,27 @@ p { margin: 0; max-width: 62ch; text-wrap: pretty; }
 @media (min-width: 960px) { .book { grid-template-columns: 1fr 1fr; gap: 80px; } .form { padding: 36px; } }
 
 /* ---------- footer ---------- */
-.foot { background: var(--olive-deep); color: var(--on-olive-2); padding: 48px 0 120px; font-size: 14px; }
-.foot__in { display: grid; gap: 18px; }
-.foot img { width: 56px; }
-.foot__place { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; align-items: center; gap: 16px; padding: 20px 22px; background: rgba(255,255,255,.07); font-style: normal; }
-.foot__pin { width: 30px; height: 38px; color: var(--brass-2); }
-.foot__place-copy { display: grid; gap: 4px; }
-.foot__place-copy b { color: var(--on-olive); font-weight: 600; }
-.foot__place-copy span { display: block; }
-.foot__map-link { color: var(--on-olive) !important; text-decoration-thickness: 1px; text-underline-offset: 4px; white-space: nowrap; }
-@media (max-width: 560px) {
-  .foot__place { grid-template-columns: 30px minmax(0, 1fr); gap: 12px; padding: 18px 16px; }
-  .foot__pin { width: 24px; height: 32px; }
-  .foot__map-link { grid-column: 2; justify-self: start; }
+.foot { background: var(--olive-deep); color: var(--on-olive-2); padding: 28px 0 max(24px, env(safe-area-inset-bottom)); font-size: 14px; }
+.foot__in { display: grid; gap: 16px 32px; }
+.foot__main { display: grid; gap: 8px; }
+.foot__identity { display: flex; align-items: center; gap: 16px; }
+.foot__wordmark { width: 56px; flex: none; }
+.foot__contact { display: grid; justify-items: start; font-style: normal; }
+.foot__phone { color: var(--on-olive); font-size: 18px; }
+.foot .social-links { gap: 0 14px; color: var(--on-olive); }
+.foot__documents { display: grid; justify-items: start; align-content: start; color: var(--on-olive); }
+.foot .social-links a, .foot__documents a { display: inline-block; padding-block: 4px; }
+.foot__legal { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 24px; padding-top: 12px; border-top: 1px solid rgba(243, 239, 229, .28); font-size: 13px; line-height: 1.5; }
+.foot__legal p { max-width: 78ch; }
+.foot__credit { grid-column: 1 / -1; font-size: 13px; }
+.foot__credit a { display: inline-block; padding-block: 4px; text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 639px) {
+  .foot .social-links { display: grid; grid-template-columns: repeat(3, max-content); }
+}
+@media (min-width: 640px) {
+  .foot__in { grid-template-columns: minmax(0, 1fr) auto; }
+  .foot__documents { justify-items: end; }
+  .foot__legal { grid-column: 1 / -1; }
 }
 
 /* ---------- cart ---------- */
@@ -304,13 +312,15 @@ p { margin: 0; max-width: 62ch; text-wrap: pretty; }
 .mcat__head h2 { font-size: clamp(28px, 5vw, 40px); }
 .mcat__head p { font-size: 15px; color: var(--ink-2); }
 .mitems { display: grid; }
-.mitem { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; padding: 16px 0; border-bottom: 1px solid rgba(168,134,79,.25); align-items: center; }
-.mitem--pic { grid-template-columns: 84px 1fr auto; }
+.mitem { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; padding: 16px 0; border-bottom: 1px solid rgba(168,134,79,.25); align-items: center; }
+.mitem--pic { grid-template-columns: 84px minmax(0, 1fr) auto; }
 .mitem__pic { width: 84px; height: 84px; overflow: hidden; border-radius: 2px; }
 .mitem__pic img { width: 100%; height: 100%; object-fit: cover; }
 .mitem__name { font-weight: 500; font-size: 16px; line-height: 1.4; }
 .mitem__w { font-size: 13px; color: var(--ink-2); margin-top: 2px; }
-.mitem__act { display: flex; align-items: center; gap: 14px; }
+.mitem__act { display: flex; align-items: center; justify-content: flex-end; gap: 14px; }
+.mitem__amount { text-align: right; }
+.mitem__amount .mitem__w { max-width: 13ch; margin-left: auto; }
 @media (min-width: 960px) { .mitems { grid-template-columns: 1fr 1fr; column-gap: 56px; } .mitem__name { font-size: 17px; } }
 .barnote { margin-top: 56px; padding: 28px 24px; background: var(--sage); border-radius: 2px; }
 .barnote h2 { font-size: clamp(22px, 3vw, 28px); margin-bottom: 8px; }
@@ -320,3 +330,32 @@ p { margin: 0; max-width: 62ch; text-wrap: pretty; }
 .top__book { display: none; min-height: 40px; padding: 8px 18px; font-size: 14px; }
 @media (min-width: 1100px) { .top__book { display: inline-flex; } }
 .nav a { white-space: nowrap; }
+
+/* Локальная проверка самовывоза; не включается в production. */
+.pickup-info { padding-bottom: 32px; display: grid; gap: 12px; }
+.pickup-info__local, .checkout__local { padding: 12px; background: var(--cream-2); font-size: 14px; }
+.pickup-help summary { cursor: pointer; font-weight: 600; padding-block: 12px; }
+.pickup-help ol { padding-left: 24px; display: grid; gap: 8px; max-width: 70ch; }
+.checkout__local { display: none; }
+:is([data-local-pickup], [data-pickup-preview]) .checkout__local { display: block; }
+.checkout__note { font-size: 14px; line-height: 1.5; }
+.checkout-error { color: var(--red); }
+.field textarea { width: 100%; min-width: 0; resize: vertical; font: inherit; padding: 10px 14px; background: var(--cream); color: var(--ink); border: 1px solid var(--sage-2); }
+.field textarea:focus-visible { outline: 2px solid var(--brass); outline-offset: 1px; }
+:is([data-local-pickup], [data-pickup-preview]) .drawer__panel { display: flex; flex-direction: column; }
+:is([data-local-pickup], [data-pickup-preview]) .drawer__head { flex: none; }
+:is([data-local-pickup], [data-pickup-preview]) .drawer__body { flex: 0 1 auto; max-height: 32vh; min-height: 0; }
+:is([data-local-pickup], [data-pickup-preview]) .drawer__foot { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+:is([data-local-pickup], [data-pickup-preview]) .drawer.has-receipt .drawer__body,
+:is([data-local-pickup], [data-pickup-preview]) .drawer.has-receipt .ways,
+:is([data-local-pickup], [data-pickup-preview]) .drawer.has-receipt .total,
+:is([data-local-pickup], [data-pickup-preview]) .drawer.has-receipt .to-checkout { display: none; }
+.checkout-ok:focus { outline: 2px solid var(--brass); outline-offset: 4px; }
+.checkout-ok small { display: block; margin-top: 16px; }
+
+:is([data-local-pickup], [data-pickup-preview]) .drawer.has-receipt .drawer__foot { align-content: start; }
+
+.checkout-ok details { margin-top: 16px; }
+.checkout-ok summary { cursor: pointer; padding-block: 12px; font-weight: 600; }
+.checkout-ok details p { margin-top: 12px; }
+.pickup-email-preview { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 14px; padding: 12px; margin-top: 8px; background: var(--cream); }

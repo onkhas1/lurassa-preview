@@ -29,10 +29,7 @@
   }
 
   // ---------- Barnaul clock ----------
-  var EVENTS = [
-    { d: "2026-11-20", t: "20:00", n: "Вечер свеч" },
-    { d: "2026-11-21", t: "19:00", n: "Гастроэкскурсия с Юлией Дворниковой" }
-  ];
+  const events = JSON.parse(document.getElementById("upcoming-events")?.textContent || "[]");
   function barnaulNow() {
     var parts = {};
     try {
@@ -50,32 +47,46 @@
     if (n.h >= 11) { open = true; txt = "Ресторан открыт до 24:00"; }
     else if (n.h >= 8) { open = true; txt = "Кондитерская открыта, ресторан с 11:00"; }
     else { open = false; txt = "Сейчас закрыто, кондитерская откроется в 08:00"; }
-    var ev = EVENTS.filter(function (e) { return e.d === n.date; })[0], when = "Сегодня";
-    if (!ev) { ev = EVENTS.filter(function (e) { return e.d === tomorrow(n.date); })[0]; when = "Завтра"; }
-    var evTxt = ev ? ' · ' + when + " в " + ev.t + ": " + ev.n : "";
-    return '<span class="dot' + (open ? "" : " is-off") + '"></span>В Барнауле ' + n.hm + " · " + txt + evTxt;
+    const today = events.find(event => event.date === n.date);
+    const event = today || events.find(event => event.date === tomorrow(n.date));
+    let eventText = "";
+    if (event) {
+      const when = today ? "Сегодня" : "Завтра";
+      const time = event.arrival ? "сбор гостей в " + event.time : "в " + event.time;
+      const title = event.arrival && event.description ? event.title + " " + event.description : event.title;
+      eventText = " · " + when + " " + time + ": " + title;
+    }
+    return { open, text: "В Барнауле " + n.hm + " · " + txt + eventText };
   }
-  function paintLive() { document.querySelectorAll("[data-live]").forEach(function (el) { el.innerHTML = status(); }); }
+  function paintLive() {
+    const live = status();
+    document.querySelectorAll("[data-live]").forEach(el => {
+      const dot = document.createElement("span");
+      dot.className = live.open ? "dot" : "dot is-off";
+      el.replaceChildren(dot, live.text);
+    });
+  }
   if (document.querySelector("[data-live]")) { paintLive(); setInterval(paintLive, 30000); }
 
   const hero = document.querySelector(".h3[data-mood]");
   if (!hero) return;
+  const bookingLink = hero.querySelector("[data-mood-cta] [data-booking]").getAttribute("href");
 
   const moods = {
     morning: {
-      title: "Завтрак в кондитерской",
-      description: "Кондитерская открывается в 08:00. Здесь готовят завтраки, пекут круассаны и подают кофе.",
-      links: [["konditerskaya.html", "В кондитерскую"], ["konditerskaya.html#hleb", "Хлеб к утру"]]
+      title: "Завтрак в ресторане",
+      description: "Блины, каши и омлеты — выбирайте завтрак в меню ресторана.",
+      links: [["menu.html#zavtraki", "Меню завтраков"], [bookingLink, "Забронировать стол"]]
     },
     day: {
       title: "Обед из русской печи",
       description: "Борщ из томлёного гуся, пельмени из оленины и пироги из печи. Ресторан открывается в 11:00.",
-      links: [["bron.html", "Забронировать стол"], ["menu.html", "Меню"]]
+      links: [[bookingLink, "Забронировать стол"], ["menu.html", "Меню"]]
     },
     evening: {
       title: "Ужин у камина",
       description: "Стейки из алтайской говядины, блюда из русской печи и музыка по афише. Двери открыты до полуночи.",
-      links: [["bron.html", "Забронировать стол"], ["afisha.html", "Афиша вечера"]]
+      links: [[bookingLink, "Забронировать стол"], ["afisha.html", "Афиша вечера"]]
     }
   };
   const buttons = hero.querySelectorAll(".moods button");
@@ -93,7 +104,7 @@
     links.forEach((link, index) => {
       const [url, text] = mood.links[index];
       link.href = url;
-      link.classList.toggle("restoplace-click-open", url === "bron.html");
+      link.toggleAttribute("data-booking", url === bookingLink);
       link.textContent = text;
     });
     buttons.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.m === name)));
@@ -115,6 +126,34 @@
   buttons.forEach(button => button.addEventListener("click", () => applyMood(button.dataset.m)));
   const hour = barnaulNow().h;
   applyMood(hour >= 6 && hour < 11 ? "morning" : hour >= 11 && hour < 17 ? "day" : "evening");
+})();
+
+// Кнопки брони открывают встроенную форму. Ссылка работает и без JavaScript.
+(() => {
+  const dialog = document.querySelector(".booking-dialog");
+  if (!dialog?.showModal) return;
+
+  const frame = dialog.querySelector("iframe");
+  const url = new URL(dialog.querySelector(".booking-dialog__fallback").href);
+  if (location.hostname) url.searchParams.set("source", location.hostname);
+
+  document.addEventListener("click", event => {
+    const link = event.target.closest("a[data-booking]");
+    if (!link || event.defaultPrevented || event.button !== 0 ||
+        event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+
+    event.preventDefault();
+    frame.src = url.href;
+    dialog.showModal();
+  });
+
+  dialog.addEventListener("close", () => frame.removeAttribute("src"));
+  window.addEventListener("message", event => {
+    if (dialog.open && event.origin === url.origin &&
+        event.source === frame.contentWindow && event.data === "closemodal") {
+      dialog.close();
+    }
+  });
 })();
 
 // Галереи залов: фото открываются на весь экран, у коллажа есть параллакс.
@@ -215,30 +254,13 @@
   var notice = document.createElement('aside');
   notice.className = 'cookie-notice';
   notice.setAttribute('aria-label', 'Использование cookies');
-  notice.innerHTML = '<p>Мы используем cookies и Яндекс.Метрику, чтобы сайт работал удобнее. Подробнее — в <a href="privacy.html">политике конфиденциальности</a>.</p><button class="btn btn--sm" type="button">Хорошо</button>';
+  notice.innerHTML = '<p>Мы используем cookies, чтобы сделать пользование сайтом удобнее. <a href="privacy.html">Подробнее</a>.</p><button class="btn btn--sm" type="button">Принять</button>';
   document.body.appendChild(notice);
   notice.querySelector('button').addEventListener('click', function () {
     try { localStorage.setItem(key, 'accepted'); } catch (error) { /* Dismiss for this visit. */ }
     notice.remove();
     document.dispatchEvent(new Event('lurassa:cookies-accepted'));
   });
-})();
-
-(function () {
-  const tour = document.querySelector('[data-tour-url]');
-  if (!tour || !tour.dataset.tourUrl) return;
-  try {
-    const url = new URL(tour.dataset.tourUrl);
-    if (url.protocol === 'https:') {
-      const link = tour.querySelector('a');
-      link.href = url.href;
-      if (url.origin !== location.origin) {
-        link.target = '_blank';
-        link.rel = 'noopener noreferrer';
-      }
-      tour.hidden = false;
-    }
-  } catch { /* Keep the section hidden until the address is valid. */ }
 })();
 
 (function () {
@@ -276,4 +298,43 @@
     });
     view.appendChild(frame);
   }
+})();
+
+(function () {
+  const book = document.querySelector('.guest-book');
+  if (!book) return;
+  const panels = [...book.querySelectorAll('[data-guest-panel]')];
+  const controls = book.querySelector('.guest-book__controls');
+  if (!panels.length || !controls) return;
+  let current = 0;
+  function choose(index) {
+    current = (index + panels.length) % panels.length;
+    panels.forEach((panel, i) => { panel.hidden = i !== current; });
+    book.querySelector('[data-guest-count]').textContent = `${current + 1} / ${panels.length}`;
+  }
+  book.querySelector('[data-guest-prev]').addEventListener('click', () => choose(current - 1));
+  book.querySelector('[data-guest-next]').addEventListener('click', () => choose(current + 1));
+  panels.forEach(panel => {
+    const toggle = panel.querySelector('.guest-book__expand');
+    const text = panel.querySelector('.guest-book__text');
+    toggle.hidden = false;
+    toggle.addEventListener('click', () => {
+      const expanded = panel.classList.toggle('is-expanded');
+      toggle.setAttribute('aria-expanded', String(expanded));
+      toggle.innerHTML = expanded ? 'Свернуть <span aria-hidden="true">−</span>' : 'Читать полностью <span aria-hidden="true">+</span>';
+      if (expanded) {
+        text.tabIndex = 0;
+        text.setAttribute('role', 'region');
+        text.setAttribute('aria-labelledby', panel.getAttribute('aria-labelledby'));
+      } else {
+        text.scrollTop = 0;
+        text.removeAttribute('tabindex');
+        text.removeAttribute('role');
+        text.removeAttribute('aria-labelledby');
+      }
+    });
+  });
+  choose(0);
+  book.classList.add('is-ready');
+  controls.hidden = false;
 })();

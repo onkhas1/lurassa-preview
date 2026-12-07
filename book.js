@@ -18,8 +18,8 @@
       var c = cats.filter(function (x) { return x.id === id; })[0];
       list.innerHTML = c.items.slice(0, 8).map(function (it, i) {
         var key = c.id + "-" + i;
-        return '<li><button type="button" class="nm dish-open" data-dish="' + key + '">' + esc(it[0]) + '</button><span class="dots"></span><span class="w">' + it[1] + '</span><span class="price">' + rub(it[2]) +
-          '</span><span data-slot><button class="add" type="button" data-add="' + key + '" aria-label="Добавить: ' + esc(it[0]) +
+        return '<li><button type="button" class="nm dish-open" data-dish="' + key + '">' + esc(it[0]) + '</button><span class="carte__amount"><span class="price">' + rub(it[2]) +
+          '</span><span class="w">' + esc(it[1]) + '</span></span><span data-slot><button class="add" type="button" data-add="' + key + '" aria-label="Добавить: ' + esc(it[0]) +
           '"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14M5 12h14"/></svg></button></span></li>';
       }).join("");
       tabs.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-selected", String(b.getAttribute("data-cat") === id)); });
@@ -148,7 +148,7 @@
     var range = document.getElementById("g-range");
     if (range) {
       var nEl = document.getElementById("g-n"), wEl = document.getElementById("g-word"), fEl = document.getElementById("g-fmt");
-      var svg = document.querySelector(".seats"), wa = document.getElementById("g-wa");
+      var svg = document.querySelector(".seats");
       var word = function (n) { var m = n % 10, h = n % 100; return m === 1 && h !== 11 ? "гость" : m >= 2 && m <= 4 && (h < 10 || h >= 20) ? "гостя" : "гостей"; };
       var fmt = function (n) {
         if (n <= 6) return "Стол в зале. Забронируйте его в форме внизу страницы.";
@@ -178,7 +178,6 @@
       var update = function () {
         var n = +range.value;
         nEl.textContent = n; wEl.textContent = word(n); fEl.textContent = fmt(n); draw(n);
-        wa.href = "https://wa.me/79231614002?text=" + encodeURIComponent("Здравствуйте! Хотим застолье в ресторане ЛЮРАССА, нас " + n + " " + word(n) + ".");
       };
       range.addEventListener("input", update);
       update();

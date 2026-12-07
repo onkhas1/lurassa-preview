@@ -10,7 +10,7 @@
   (window.MENU || []).forEach(function (cat) {
     cat.items.forEach(function (it, i) {
       var id = cat.id + "-" + i;
-      byId[id] = { id: id, name: it[0], w: it[1], price: it[2], pic: it[3] || null, cat: cat.title };
+      byId[id] = { id: id, name: it[0], w: it[1], price: it[2], pic: it[3] || null, details: it[4], cat: cat.title };
     });
   });
 
@@ -167,6 +167,7 @@
     var t = e.target.closest("button, a");
     if (!t) return;
     var id;
+    if (pendingOrder && (t.hasAttribute("data-add") || t.hasAttribute("data-inc") || t.hasAttribute("data-dec"))) return;
     if ((id = t.getAttribute("data-add")) && (t.classList.contains("add") || t.classList.contains("add-wide"))) {
       if (STEAKS[id]) { pickDoneness(id, t); return; }
       setQty(id, (cart[id] || 0) + 1);
@@ -182,6 +183,7 @@
   function openDrawer() {
     if (!drawer) return;
     lastFocus = document.activeElement;
+    drawer.classList.remove("has-receipt");
     drawer.classList.add("is-open"); drawer.setAttribute("aria-hidden", "false");
     document.body.style.overflow = "hidden";
     renderDrawer();
@@ -197,10 +199,73 @@
   if (drawer) {
     drawer.querySelector(".drawer__bg").addEventListener("click", closeDrawer);
     var co = drawer.querySelector(".checkout");
-    co.addEventListener("submit", function (e) {
+    var requestKey = null, requestBody = null, pendingOrder = false;
+    co.addEventListener("submit", async function (e) {
       e.preventDefault();
-      co.style.display = "none"; drawer.querySelector(".checkout-ok").hidden = false;
-      cart = {}; save(); render();
+      if (pendingOrder || !co.reportValidity()) return;
+      if (!document.body.hasAttribute("data-local-pickup") && !document.body.hasAttribute("data-pickup-preview")) {
+        co.style.display = "none"; drawer.querySelector(".checkout-ok").hidden = false;
+        return;
+      }
+      var error = co.querySelector(".checkout-error"), submit = co.querySelector("button[type=submit]");
+      var phone = co.elements.phone.value.replace(/\D/g, "");
+      if (phone.length !== 11 || !/^[78]/.test(phone)) {
+        error.textContent = "Укажите российский номер телефона из 11 цифр."; error.hidden = false; return;
+      }
+      var payload = {name: co.elements.name.value.trim(), phone: phone, pickup_time: co.elements.pickup_time.value,
+        comment: co.elements.comment.value.trim(), personal_consent: co.elements.personal_consent.checked,
+        items: Object.keys(cart).map(function (id) { return {id: id, quantity: cart[id]}; })};
+      if (!payload.name || !payload.items.length) {
+        error.textContent = "Укажите имя и добавьте блюда в корзину."; error.hidden = false; return;
+      }
+      var desiredTime = new Date(payload.pickup_time + ":00+07:00").getTime();
+      if (!Number.isFinite(desiredTime) || desiredTime <= Date.now() || desiredTime > Date.now() + 14 * 86400000) {
+        error.textContent = "Выберите будущее время в пределах 14 дней. Время подтвердит менеджер."; error.hidden = false; return;
+      }
+      var serialized = JSON.stringify(payload);
+      if (serialized !== requestBody) { requestKey = crypto.randomUUID(); requestBody = serialized; }
+      pendingOrder = true; submit.disabled = true; submit.textContent = "Отправляем…"; error.hidden = true;
+      var controller = new AbortController(), timer = setTimeout(function () { controller.abort(); }, 15000);
+      try {
+        var isPreview = document.body.hasAttribute("data-pickup-preview");
+        var emailPreview = "";
+        var result;
+        if (isPreview) {
+          result = {order_id: "PREVIEW-" + requestKey.slice(0, 8).toUpperCase()};
+          emailPreview = "Самовывоз · заявка " + result.order_id + "\n\n" +
+            "Имя: " + payload.name + "\nТелефон: +" + phone + "\nЖелаемое время: " + payload.pickup_time.replace("T", " ") + " (Барнаул)\n\n" +
+            payload.items.map(function (line) { var dish = byId[line.id]; return dish.name + " × " + line.quantity + " — " + rub(dish.price * line.quantity) + (dish.w ? " (" + dish.w + ")" : ""); }).join("\n") +
+            "\n\nПредварительно: " + rub(sum()) + "\nИтоговую стоимость, наличие и время подтверждает менеджер." +
+            (payload.comment ? "\nКомментарий: " + payload.comment : "");
+        } else {
+          var response = await fetch("/api/pickup", {method: "POST", headers: {"Content-Type": "application/json", "Idempotency-Key": requestKey}, body: serialized, signal: controller.signal});
+          result = await response.json();
+          if (!response.ok || !result.order_id) throw new Error(result.error || "Не удалось сохранить заявку. Попробуйте ещё раз.");
+        }
+        cart = {}; save(); render(); co.reset(); requestKey = null; requestBody = null;
+        co.style.display = "none"; drawer.classList.add("has-receipt");
+        var confirmation = drawer.querySelector(".checkout-ok");
+        confirmation.replaceChildren();
+        var title = document.createElement("b"); title.textContent = "Заявка отправлена.";
+        var description = document.createElement("span"); description.textContent = " Менеджер свяжется с вами, чтобы подтвердить заказ.";
+        var note = document.createElement("small"); note.textContent = "Локальная проверка №" + result.order_id + ": заявка сохранена на этом компьютере. Ресторан её не получил, менеджер звонить не будет.";
+        if (isPreview) note.textContent = "Тестовая заявка " + result.order_id + ". Ничего не отправлено и не сохранено на сервере. Ниже пример сообщений для менеджеров.";
+        confirmation.append(title, description, note);
+        if (isPreview) {
+          var sample = document.createElement("details"), label = document.createElement("summary");
+          label.textContent = "Что получат менеджеры"; sample.append(label);
+          var telegram = document.createElement("p"); telegram.textContent = "Telegram: «Новая заявка на самовывоз. Полный заказ отправлен на рабочую почту».";
+          var emailLabel = document.createElement("p"); emailLabel.textContent = "Письмо на рабочую почту:";
+          var emailText = document.createElement("pre"); emailText.className = "pickup-email-preview"; emailText.textContent = emailPreview;
+          sample.append(telegram, emailLabel, emailText); confirmation.append(sample);
+        }
+        confirmation.hidden = false; confirmation.focus();
+      } catch (failure) {
+        error.textContent = failure.name === "AbortError" ? "Не получен ответ. Повторите отправку: повторная заявка не создастся." : failure.message;
+        error.hidden = false;
+      } finally {
+        clearTimeout(timer); pendingOrder = false; submit.disabled = false; submit.textContent = "Отправить менеджеру";
+      }
     });
   }
 

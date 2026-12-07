@@ -1,28 +1,32 @@
-// Кондитерская: коробка конфет своими руками, подарочный сертификат, хлеб к утру, десерты.
+// Кондитерская: коробка конфет и хлеб.
 (function () {
   "use strict";
   var rub = function (n) { return n.toLocaleString("ru-RU") + " ₽"; };
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   var cat = function (id) { return (window.MENU || []).filter(function (c) { return c.id === id; })[0]; };
   var PLUS = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14M5 12h14"/></svg>';
+  var demoOrders = document.body.hasAttribute("data-demo-orders");
 
-  // ---------- lists with add buttons (bread, desserts) ----------
-  function list(el, c) {
+  // ---------- lists with dish cards ----------
+  function list(el, c, showPhotos) {
     if (!el || !c) return;
     el.innerHTML = c.items.map(function (it, i) {
       var key = c.id + "-" + i;
-      return '<li><button type="button" class="nm dish-open" data-dish="' + key + '">' + esc(it[0]) + '</button><span class="dots"></span><span class="w">' + it[1] + '</span><span class="price">' + rub(it[2]) +
-        '</span><span data-slot><button class="add" type="button" data-add="' + key + '" aria-label="Добавить: ' + esc(it[0]) + '">' + PLUS + "</button></span></li>";
+      var photo = showPhotos && it[3] ? '<img class="carte__photo" src="img/dish-' + esc(it[3]) + '.webp" alt="" loading="lazy" width="72" height="72">' : "";
+      var add = demoOrders ? '<span data-slot><button class="add" type="button" data-add="' + key + '" aria-label="Добавить: ' + esc(it[0]) + '">' + PLUS + "</button></span>" : "";
+      return '<li><button type="button" class="nm dish-open' + (photo ? ' carte__dish--photo' : '') + '" data-dish="' + key + '">' +
+        photo + '<span>' + esc(it[0]) + '</span></button><span class="carte__amount"><span class="price">' + rub(it[2]) +
+        '</span><span class="w">' + esc(it[1]) + '</span></span>' + add + '</li>';
     }).join("");
   }
   list(document.getElementById("bread-list"), cat("hleb"));
-  list(document.getElementById("dessert-list"), cat("deserty"));
   window.dispatchEvent(new Event("cart:refresh"));
 
   // ---------- candy box ----------
   var konf = cat("konfety");
   var cells = document.querySelector(".cbox__cells");
   if (konf && cells) {
+    var boxAdd = document.getElementById("box-add");
     // each flavour gets its own look: shell colour + topping colour
     var LOOK = [
       ["#3a2418", "#e08a2c"], ["#efe6d6", "#c23b4c"], ["#2e2018", "#7fa35a"], ["#8a5a32", "#d9b07a"], ["#3b2a20", "#c9a26a"],
@@ -47,7 +51,7 @@
       var filled = box.filter(function (k) { return k !== null; }).length;
       document.getElementById("box-sum").textContent = rub(total);
       document.querySelector(".cbox__sum span").textContent = filled === 9 ? "Коробка собрана" : "Конфет в коробке: " + filled + " из 9";
-      document.getElementById("box-add").disabled = filled < 9;
+      if (boxAdd) boxAdd.disabled = filled < 9;
     };
     pal.addEventListener("click", function (e) {
       var b = e.target.closest(".cpal__b"); if (!b) return;
@@ -63,7 +67,7 @@
     document.getElementById("box-fill").addEventListener("click", function () {
       box = box.map(function (k, i) { return k !== null ? k : i % konf.items.length; }); draw();
     });
-    document.getElementById("box-add").addEventListener("click", function () {
+    boxAdd?.addEventListener("click", function () {
       var counts = {};
       box.forEach(function (k) { counts[k] = (counts[k] || 0) + 1; });
       var parts = Object.keys(counts).map(function (k) { return counts[k] + "× " + konf.items[k][0]; });
