@@ -198,6 +198,7 @@
     drawer.querySelector(".x").focus();
   }
   function closeDrawer() {
+    if (choices) choices.forEach(function (choice) { choice.close(); });
     drawer.classList.remove("is-open", "is-checkout"); drawer.setAttribute("aria-hidden", "true");
     drawer.querySelector(".checkout").style.display = ""; drawer.querySelector(".checkout-ok").hidden = true;
     document.body.style.overflow = "";
@@ -208,6 +209,7 @@
     drawer.querySelector(".drawer__bg").addEventListener("click", closeDrawer);
     var co = drawer.querySelector(".checkout");
     var dateSelect = co.elements.pickup_date, timeSelect = co.elements.pickup_clock;
+    var choices = [];
     function localDate() { return new Intl.DateTimeFormat("sv-SE", {timeZone: "Asia/Barnaul", year:"numeric", month:"2-digit", day:"2-digit"}).format(new Date()); }
     function setupPickupDates() {
       var old = dateSelect.value, today = localDate();
@@ -221,7 +223,7 @@
       if (Array.from(dateSelect.options).some(function (option) { return option.value===old; })) dateSelect.value=old;
       syncPickupTime();
     }
-    for (var minute=0; minute<24*60; minute+=15) {
+    for (var minute=11*60; minute<24*60; minute+=15) {
       var clock = String(Math.floor(minute/60)).padStart(2,"0")+":"+String(minute%60).padStart(2,"0");
       timeSelect.add(new Option(clock,clock));
     }
@@ -231,9 +233,61 @@
       });
       if (timeSelect.selectedOptions[0] && timeSelect.selectedOptions[0].disabled) timeSelect.value="";
       co.elements.pickup_time.value = timeSelect.value ? dateSelect.value+"T"+timeSelect.value : "";
+      choices.forEach(function (choice) { choice.refresh(); });
     }
     dateSelect.addEventListener("change",syncPickupTime);timeSelect.addEventListener("change",syncPickupTime);
     setupPickupDates();
+    function makeChoice(select) {
+      var field = select.closest(".field"), label = field.querySelector("label");
+      var trigger = document.createElement("button"), panel = document.createElement("div");
+      var key = select.id + "-choices";
+      label.id=select.id+"-label";
+      trigger.type="button";trigger.className="choice-trigger";trigger.id=select.id+"-trigger";
+      trigger.setAttribute("role","combobox");trigger.setAttribute("aria-haspopup","listbox");trigger.setAttribute("aria-expanded","false");
+      trigger.setAttribute("aria-controls",key);trigger.setAttribute("aria-labelledby",label.id+" "+trigger.id);
+      panel.id=key;panel.className="choice-panel"+(select===timeSelect ? " choice-panel--time" : "");panel.hidden=true;
+      panel.setAttribute("role","listbox");panel.setAttribute("aria-labelledby",label.id);
+      select.classList.add("choice-native");select.tabIndex=-1;select.setAttribute("aria-hidden","true");
+      field.append(trigger,panel);
+      function close() { panel.hidden=true;trigger.setAttribute("aria-expanded","false"); }
+      function open() {
+        choices.forEach(function (choice) { choice.close(); });
+        if (select===dateSelect || select===timeSelect) syncPickupTime();
+        panel.hidden=false;trigger.setAttribute("aria-expanded","true");
+      }
+      function refresh() {
+        trigger.textContent=select.selectedOptions[0] ? select.selectedOptions[0].textContent : "Выберите";
+        trigger.classList.toggle("is-placeholder",!select.value);
+        panel.replaceChildren();
+        Array.from(select.options).filter(function (option) { return option.value && !option.disabled; }).forEach(function (option) {
+          var button=document.createElement("button");button.type="button";button.className="choice-option";
+          button.setAttribute("role","option");button.setAttribute("aria-selected",String(option.value===select.value));
+          button.textContent=option.textContent;
+          button.addEventListener("click",function () { select.value=option.value;select.dispatchEvent(new Event("change",{bubbles:true}));refresh();close();trigger.focus(); });
+          panel.append(button);
+        });
+        if (!panel.childElementCount) {
+          var message=document.createElement("p");message.className="choice-empty";message.textContent="На сегодня время закончилось. Выберите другую дату.";panel.append(message);
+        }
+      }
+      trigger.addEventListener("click",function () { if (panel.hidden) open();else close(); });
+      trigger.addEventListener("keydown",function (event) {
+        if (event.key==="ArrowDown" || event.key==="ArrowUp") { event.preventDefault();open();var options=panel.querySelectorAll("button");if(options.length) options[event.key==="ArrowUp" ? options.length-1 : 0].focus(); }
+      });
+      panel.addEventListener("keydown",function (event) {
+        var options=Array.from(panel.querySelectorAll("button")),current=options.indexOf(document.activeElement);
+        if(event.key==="Escape") { event.preventDefault();event.stopPropagation();close();trigger.focus(); }
+        if(event.key==="ArrowDown" || event.key==="ArrowUp") { event.preventDefault();if(options.length)options[(current+(event.key==="ArrowDown" ? 1 : -1)+options.length)%options.length].focus(); }
+        if(event.key==="Home" || event.key==="End") { event.preventDefault();if(options.length)options[event.key==="Home" ? 0 : options.length-1].focus(); }
+      });
+      field.addEventListener("focusout",function (event) { if(!field.contains(event.relatedTarget))close(); });
+      select.addEventListener("invalid",function (event) { event.preventDefault();open();trigger.focus(); });
+      select.addEventListener("change",refresh);
+      label.addEventListener("click",function (event) { event.preventDefault();trigger.focus(); });
+      var widget={close:close,refresh:refresh};choices.push(widget);refresh();
+    }
+    [co.elements.contact_method,dateSelect,timeSelect].forEach(makeChoice);
+    co.addEventListener("reset",function () { choices.forEach(function (choice) {choice.close();}); });
     var phoneInput = co.elements.phone;
     function formatPhone() {
       var raw = phoneInput.value, digits = raw.replace(/\D/g, "");
@@ -281,6 +335,7 @@
       if (!Number.isFinite(desiredTime) || desiredTime <= Date.now() || desiredTime > Date.now() + 14 * 86400000) {
         error.textContent = "Выберите будущее время в пределах 14 дней. Время подтвердит менеджер."; error.hidden = false; return;
       }
+      if (Number(payload.pickup_time.slice(11,13)) < 11) { error.textContent="Самовывоз доступен с 11:00 до 24:00."; error.hidden=false; return; }
       var serialized = JSON.stringify(payload);
       if (serialized !== requestBody) { requestKey = crypto.randomUUID(); requestBody = serialized; }
       pendingOrder = true; submit.disabled = true; submit.textContent = "Отправляем…"; error.hidden = true;
@@ -321,7 +376,7 @@
           var emailText = document.createElement("pre"); emailText.className = "pickup-email-preview"; emailText.textContent = emailPreview;
           sample.append(telegramLabel,telegram,emailLabel,emailText); confirmation.append(sample);
         }
-        var done=document.createElement("button");done.type="button";done.className="btn receipt-done";done.textContent="Вернуться к меню";done.setAttribute("data-close-cart","");confirmation.append(done);
+        choices.forEach(function (choice) { choice.close(); });
         confirmation.hidden = false; drawer.querySelector(".drawer__scroll").scrollTop=0; confirmation.focus();
       } catch (failure) {
         error.textContent = failure.name === "AbortError" ? "Не получен ответ. Повторите отправку: повторная заявка не создастся." : failure.message;
