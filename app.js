@@ -223,7 +223,7 @@
       if (Array.from(dateSelect.options).some(function (option) { return option.value===old; })) dateSelect.value=old;
       syncPickupTime();
     }
-    for (var minute=11*60; minute<24*60; minute+=15) {
+    for (var minute=11*60; minute<24*60; minute++) {
       var clock = String(Math.floor(minute/60)).padStart(2,"0")+":"+String(minute%60).padStart(2,"0");
       timeSelect.add(new Option(clock,clock));
     }
@@ -238,52 +238,90 @@
     dateSelect.addEventListener("change",syncPickupTime);timeSelect.addEventListener("change",syncPickupTime);
     setupPickupDates();
     function makeChoice(select) {
-      var field = select.closest(".field"), label = field.querySelector("label");
-      var trigger = document.createElement("button"), panel = document.createElement("div");
-      var key = select.id + "-choices";
+      var field=select.closest(".field"), label=field.querySelector("label"), isTime=select===timeSelect;
+      var trigger=document.createElement("button"), panel=document.createElement("div"), key=select.id+"-choices";
       label.id=select.id+"-label";
       trigger.type="button";trigger.className="choice-trigger";trigger.id=select.id+"-trigger";
-      trigger.setAttribute("role","combobox");trigger.setAttribute("aria-haspopup","listbox");trigger.setAttribute("aria-expanded","false");
+      trigger.setAttribute("role","combobox");trigger.setAttribute("aria-haspopup",isTime ? "dialog" : "listbox");trigger.setAttribute("aria-expanded","false");
       trigger.setAttribute("aria-controls",key);trigger.setAttribute("aria-labelledby",label.id+" "+trigger.id);
-      panel.id=key;panel.className="choice-panel"+(select===timeSelect ? " choice-panel--time" : "");panel.hidden=true;
-      panel.setAttribute("role","listbox");panel.setAttribute("aria-labelledby",label.id);
+      panel.id=key;panel.className="choice-panel"+(isTime ? " choice-panel--clock" : "");panel.hidden=true;
+      panel.setAttribute("role",isTime ? "dialog" : "listbox");panel.setAttribute("aria-labelledby",label.id);
       select.classList.add("choice-native");select.tabIndex=-1;select.setAttribute("aria-hidden","true");
-      field.append(trigger,panel);
+      field.append(trigger);document.body.append(panel);
       function close() { panel.hidden=true;trigger.setAttribute("aria-expanded","false"); }
-      function open() {
-        choices.forEach(function (choice) { choice.close(); });
-        if (select===dateSelect || select===timeSelect) syncPickupTime();
-        panel.hidden=false;trigger.setAttribute("aria-expanded","true");
+      function position() {
+        if(panel.hidden)return;
+        var rect=trigger.getBoundingClientRect(),width=Math.min(Math.max(isTime ? 260 : 240,rect.width),document.documentElement.clientWidth-24);
+        var head=drawer.querySelector(".drawer__head").getBoundingClientRect(),foot=drawer.querySelector(".drawer__foot").getBoundingClientRect();
+        var above=Math.max(0,rect.top-head.bottom-12),below=Math.max(0,Math.min(innerHeight-12,foot.top-8)-rect.bottom-6);
+        panel.style.width=width+"px";panel.style.maxHeight="280px";
+        var desired=Math.min(panel.scrollHeight,280),up=below<desired && above>below;
+        var height=Math.min(desired,Math.max(100,up ? above : below));
+        panel.style.maxHeight=height+"px";
+        panel.style.left=Math.max(12,Math.min(rect.left,document.documentElement.clientWidth-width-12))+"px";
+        panel.style.top=(up ? Math.max(head.bottom+6,rect.top-height-6) : rect.bottom+6)+"px";
       }
+      function open() {
+        choices.forEach(function (choice) {choice.close();});
+        if(select===dateSelect || isTime)syncPickupTime();
+        panel.hidden=false;trigger.setAttribute("aria-expanded","true");position();
+      }
+      function setValue(value) { select.value=value;select.dispatchEvent(new Event("change",{bubbles:true}));refresh();close();trigger.focus(); }
       function refresh() {
         trigger.textContent=select.selectedOptions[0] ? select.selectedOptions[0].textContent : "Выберите";
-        trigger.classList.toggle("is-placeholder",!select.value);
-        panel.replaceChildren();
-        Array.from(select.options).filter(function (option) { return option.value && !option.disabled; }).forEach(function (option) {
-          var button=document.createElement("button");button.type="button";button.className="choice-option";
-          button.setAttribute("role","option");button.setAttribute("aria-selected",String(option.value===select.value));
-          button.textContent=option.textContent;
-          button.addEventListener("click",function () { select.value=option.value;select.dispatchEvent(new Event("change",{bubbles:true}));refresh();close();trigger.focus(); });
-          panel.append(button);
-        });
-        if (!panel.childElementCount) {
-          var message=document.createElement("p");message.className="choice-empty";message.textContent="На сегодня время закончилось. Выберите другую дату.";panel.append(message);
+        trigger.classList.toggle("is-placeholder",!select.value);panel.replaceChildren();
+        var available=Array.from(select.options).filter(function(option){return option.value && !option.disabled;});
+        if(isTime && available.length) {
+          var initial=select.value || available[0].value;
+          var heading=document.createElement("p");heading.className="clock-title";heading.textContent="Время самовывоза";
+          var columns=document.createElement("div");columns.className="clock-columns";
+          var inputs=[];
+          ["Часы","Минуты"].forEach(function(text,index){
+            var unit=document.createElement("label"),caption=document.createElement("span"),input=document.createElement("input");
+            caption.textContent=text;input.type="number";input.inputMode="numeric";input.min=index===0 ? "11" : "0";input.max=index===0 ? "23" : "59";input.step="1";
+            input.value=initial.split(":")[index];input.setAttribute("aria-label",text);input.setAttribute("form","pickup-clock-editor");
+            unit.append(caption,input);columns.append(unit);inputs.push(input);
+          });
+          var error=document.createElement("p");error.className="clock-error";error.hidden=true;error.setAttribute("role","alert");
+          var apply=document.createElement("button");apply.type="button";apply.className="btn clock-apply";apply.textContent="Выбрать время";
+          function applyTime(){
+            var hour=Number(inputs[0].value),minute=Number(inputs[1].value);
+            if(!inputs[0].value || !inputs[1].value || !Number.isInteger(hour) || hour<11 || hour>23 || !Number.isInteger(minute) || minute<0 || minute>59){error.textContent="Часы: 11–23. Минуты: 00–59.";error.hidden=false;position();return;}
+            var value=String(hour).padStart(2,"0")+":"+String(minute).padStart(2,"0");
+            if(new Date(dateSelect.value+"T"+value+":00+07:00").getTime()<=Date.now()){error.textContent="Это время уже прошло. Выберите более позднее.";error.hidden=false;position();return;}
+            setValue(value);
+          }
+          apply.addEventListener("click",applyTime);
+          inputs.forEach(function(input){input.addEventListener("keydown",function(event){if(event.key==="Enter"){event.preventDefault();applyTime();}});});
+          panel.append(heading,columns,error,apply);
+        } else if(!isTime) {
+          available.forEach(function(option){
+            var button=document.createElement("button");button.type="button";button.className="choice-option";button.setAttribute("role","option");button.setAttribute("aria-selected",String(option.value===select.value));button.textContent=option.textContent;
+            button.addEventListener("click",function(){setValue(option.value);});panel.append(button);
+          });
         }
+        if(!panel.childElementCount){var message=document.createElement("p");message.className="choice-empty";message.textContent="На сегодня время закончилось. Выберите другую дату.";panel.append(message);}
+        position();
       }
-      trigger.addEventListener("click",function () { if (panel.hidden) open();else close(); });
-      trigger.addEventListener("keydown",function (event) {
-        if (event.key==="ArrowDown" || event.key==="ArrowUp") { event.preventDefault();open();var options=panel.querySelectorAll("button");if(options.length) options[event.key==="ArrowUp" ? options.length-1 : 0].focus(); }
+      trigger.addEventListener("click",function(){if(panel.hidden)open();else close();});
+      trigger.addEventListener("keydown",function(event){
+        if(event.key==="Escape" && !panel.hidden){event.preventDefault();event.stopPropagation();close();}
+        if(event.key==="ArrowDown" || event.key==="ArrowUp"){event.preventDefault();open();var options=panel.querySelectorAll(isTime ? "input" : "button");if(options.length)options[event.key==="ArrowUp" ? options.length-1 : 0].focus();}
       });
-      panel.addEventListener("keydown",function (event) {
+      panel.addEventListener("keydown",function(event){
+        if(event.key==="Escape"){event.preventDefault();event.stopPropagation();close();trigger.focus();return;}
+        if(isTime)return;
         var options=Array.from(panel.querySelectorAll("button")),current=options.indexOf(document.activeElement);
-        if(event.key==="Escape") { event.preventDefault();event.stopPropagation();close();trigger.focus(); }
-        if(event.key==="ArrowDown" || event.key==="ArrowUp") { event.preventDefault();if(options.length)options[(current+(event.key==="ArrowDown" ? 1 : -1)+options.length)%options.length].focus(); }
-        if(event.key==="Home" || event.key==="End") { event.preventDefault();if(options.length)options[event.key==="Home" ? 0 : options.length-1].focus(); }
+        if(event.key==="ArrowDown" || event.key==="ArrowUp"){event.preventDefault();if(options.length)options[(current+(event.key==="ArrowDown" ? 1 : -1)+options.length)%options.length].focus();}
+        if(event.key==="Home" || event.key==="End"){event.preventDefault();if(options.length)options[event.key==="Home" ? 0 : options.length-1].focus();}
       });
-      field.addEventListener("focusout",function (event) { if(!field.contains(event.relatedTarget))close(); });
-      select.addEventListener("invalid",function (event) { event.preventDefault();open();trigger.focus(); });
-      select.addEventListener("change",refresh);
-      label.addEventListener("click",function (event) { event.preventDefault();trigger.focus(); });
+      function inside(target){return !!target && (field.contains(target) || panel.contains(target));}
+      field.addEventListener("focusout",function(event){if(!inside(event.relatedTarget))close();});
+      panel.addEventListener("focusout",function(event){if(!inside(event.relatedTarget))close();});
+      document.addEventListener("pointerdown",function(event){if(!inside(event.target))close();});
+      drawer.querySelector(".drawer__scroll").addEventListener("scroll",position,{passive:true});window.addEventListener("resize",position);
+      select.addEventListener("invalid",function(event){event.preventDefault();open();trigger.focus();});select.addEventListener("change",refresh);
+      label.addEventListener("click",function(event){event.preventDefault();trigger.focus();});
       var widget={close:close,refresh:refresh};choices.push(widget);refresh();
     }
     [co.elements.contact_method,dateSelect,timeSelect].forEach(makeChoice);
