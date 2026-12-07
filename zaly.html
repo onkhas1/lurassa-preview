@@ -22,10 +22,10 @@
 <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Главная", "item": "https://lurassa.ru/"}, {"@type": "ListItem", "position": 2, "name": "Залы", "item": "https://lurassa.ru/zaly.html"}]}]}</script>
 <meta name="theme-color" content="#f6f1e3">
 <link rel="preload" href="fonts/Monomakh-Regular.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="fonts.css?v=1796623124">
-<link rel="stylesheet" href="styles.css?v=1796623124">
-<link rel="stylesheet" href="book.css?v=1796623124">
-<link rel="stylesheet" href="pages.css?v=1796623124">
+<link rel="stylesheet" href="fonts.css?v=1796623891">
+<link rel="stylesheet" href="styles.css?v=1796623891">
+<link rel="stylesheet" href="book.css?v=1796623891">
+<link rel="stylesheet" href="pages.css?v=1796623891">
 <link rel="icon" href="img/logo-tree-gold.png">
 </head>
 <body class="bk page-zaly" data-demo-orders data-pickup-preview>
@@ -228,20 +228,25 @@
     <div class="drawer__head"><h2 id="cart-title">Ваш заказ</h2><button class="x" type="button" data-close-cart aria-label="Закрыть корзину"><svg aria-hidden="true"><use href="#i-x"/></svg></button></div>
     <div class="drawer__body"></div>
     <div class="drawer__foot">
-      <div class="ways">
-        <label><input type="radio" name="way" value="pickup" checked>Самовывоз<small>Льва Толстого, 31</small></label>
-        <label><input type="radio" name="way" value="delivery" disabled>Доставка<small>Пока недоступна</small></label>
-      </div>
+      <p class="pickup-address">Самовывоз · Льва Толстого, 31</p>
       <div class="total"><span>Предварительно</span><span></span></div>
       <button class="btn to-checkout" type="button">Оформить самовывоз</button>
       <form class="checkout">
-        <p class="checkout__local">Тестовое оформление. Заказ не будет отправлен ресторану. Используйте вымышленные контакты.</p>
         <div class="field"><label for="c-name">Имя</label><input id="c-name" name="name" autocomplete="given-name" maxlength="80" required></div>
         <div class="field"><label for="c-phone">Телефон</label><input id="c-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+7 900 000-00-00" maxlength="24" required></div>
+        <fieldset class="contact-method">
+          <legend>Где с вами связаться?</legend>
+          <div class="contact-method__options">
+            <label><input type="radio" name="contact_method" value="whatsapp" required><span>WhatsApp</span></label>
+            <label><input type="radio" name="contact_method" value="max"><span>MAX</span></label>
+            <label><input type="radio" name="contact_method" value="telegram"><span>Telegram</span></label>
+          </div>
+        </fieldset>
+        <div class="field contact-handle" hidden><label for="c-handle">Имя в Telegram <span>(необязательно)</span></label><input id="c-handle" name="contact_handle" placeholder="@username" autocomplete="off" maxlength="33"></div>
         <div class="field"><label for="c-time">Желаемая дата и время</label><input id="c-time" name="pickup_time" type="datetime-local" required></div>
-        <p class="checkout__note">Время по Барнаулу. Точное время готовности согласует менеджер.</p>
+        <p class="checkout__note">Точное время готовности согласует менеджер.</p>
         <div class="field"><label for="c-comment">Комментарий <span>(необязательно)</span></label><textarea id="c-comment" name="comment" maxlength="500" rows="2" placeholder="Например, сколько нужно приборов"></textarea></div>
-        <p class="checkout__note">Заказ и итоговую стоимость подтверждает менеджер. Оплата по QR-коду после подтверждения.</p>
+        <p class="checkout__note">Заказ и итоговую стоимость подтверждает менеджер.</p>
         <div class="legal-choice"><input id="pickup-consent" type="checkbox" name="personal_consent" required><label for="pickup-consent">Я даю <a href="soglasie.html" target="_blank" rel="noopener">согласие на обработку персональных данных</a> для заявки на самовывоз</label></div>
         <p class="checkout__note"><a href="privacy.html">Политика обработки персональных данных</a>. ООО «Магвел».</p>
         <p class="checkout-error" role="alert" hidden></p>
@@ -259,11 +264,11 @@
   <span class="lb__count"></span>
 </div>
 <script type="application/json" id="upcoming-events">[{"date":"2026-12-03","time":"18:30","title":"Иммерсивный театр","description":"«Что такое любовь?»","arrival":true},{"date":"2026-12-04","time":"19:00","title":"Варвара","description":"Сольный концерт"},{"date":"2026-12-05","time":"19:00","title":"Виктория Гурьянова","description":"Сольный концерт"},{"date":"2026-12-12","time":"19:00","title":"Виктория Бааль","description":"Дуэт с саксофоном"},{"date":"2026-12-18","time":"18:30","title":"Иммерсивный театр","description":"Новогодняя программа","arrival":true},{"date":"2026-12-19","time":"19:00","title":"Виктория Гурьянова","description":"Сольный концерт"},{"date":"2026-12-25","time":"19:00","title":"Группа Samy trio"},{"date":"2026-12-26","time":"19:00","title":"Stefan","description":"Новогоднее соло"},{"date":"2026-12-27","time":"19:00","title":"Группа «КВАРТАЛ»"}]</script>
-<script src="menu-data.js?v=1796623124"></script>
-<script src="book.js?v=1796623124"></script>
-<script src="app.js?v=1796623124"></script>
-<script src="site.js?v=1796623124"></script>
-<script src="dish.js?v=1796623124"></script>
-<script src="halls.js?v=1796623124"></script>
+<script src="menu-data.js?v=1796623891"></script>
+<script src="book.js?v=1796623891"></script>
+<script src="app.js?v=1796623891"></script>
+<script src="site.js?v=1796623891"></script>
+<script src="dish.js?v=1796623891"></script>
+<script src="halls.js?v=1796623891"></script>
 </body>
 </html>

@@ -199,6 +199,28 @@
   if (drawer) {
     drawer.querySelector(".drawer__bg").addEventListener("click", closeDrawer);
     var co = drawer.querySelector(".checkout");
+    var phoneInput = co.elements.phone;
+    function formatPhone() {
+      var raw = phoneInput.value, digits = raw.replace(/\D/g, "");
+      if (!digits) { phoneInput.value = ""; return; }
+      if (/^\s*\+7/.test(raw) || (digits.length > 10 && /^[78]/.test(digits))) digits = digits.slice(1);
+      var national = digits.slice(0, 10);
+      var formatted = "+7 " + national.slice(0, 3);
+      if (national.length > 3) formatted += " " + national.slice(3, 6);
+      if (national.length > 6) formatted += "-" + national.slice(6, 8);
+      if (national.length > 8) formatted += "-" + national.slice(8, 10);
+      var before = raw.slice(0, phoneInput.selectionStart == null ? raw.length : phoneInput.selectionStart).replace(/\D/g, "").length;
+      if (raw.startsWith("+7") || (raw.replace(/\D/g, "").length > 10 && /^[78]/.test(raw.replace(/\D/g, "")))) before = Math.max(0, before - 1);
+      phoneInput.value = formatted;
+      var target = 3, seen = 0;
+      while (target < formatted.length && seen < before) { if (/\d/.test(formatted[target])) seen++; target++; }
+      if (document.activeElement === phoneInput) phoneInput.setSelectionRange(target, target);
+    }
+    phoneInput.addEventListener("input", formatPhone);
+    phoneInput.addEventListener("blur", formatPhone);
+    co.addEventListener("change", function (event) {
+      if (event.target.name === "contact_method") co.querySelector(".contact-handle").hidden = co.elements.contact_method.value !== "telegram";
+    });
     var requestKey = null, requestBody = null, pendingOrder = false;
     co.addEventListener("submit", async function (e) {
       e.preventDefault();
@@ -213,7 +235,8 @@
         error.textContent = "Укажите российский номер телефона из 11 цифр."; error.hidden = false; return;
       }
       var payload = {name: co.elements.name.value.trim(), phone: phone, pickup_time: co.elements.pickup_time.value,
-        comment: co.elements.comment.value.trim(), personal_consent: co.elements.personal_consent.checked,
+        comment: co.elements.comment.value.trim(), contact_method: co.elements.contact_method.value,
+        contact_handle: co.elements.contact_method.value === "telegram" ? co.elements.contact_handle.value.trim() : "", personal_consent: co.elements.personal_consent.checked,
         items: Object.keys(cart).map(function (id) { return {id: id, quantity: cart[id]}; })};
       if (!payload.name || !payload.items.length) {
         error.textContent = "Укажите имя и добавьте блюда в корзину."; error.hidden = false; return;
@@ -233,7 +256,7 @@
         if (isPreview) {
           result = {order_id: "PREVIEW-" + requestKey.slice(0, 8).toUpperCase()};
           emailPreview = "Самовывоз · заявка " + result.order_id + "\n\n" +
-            "Имя: " + payload.name + "\nТелефон: +" + phone + "\nЖелаемое время: " + payload.pickup_time.replace("T", " ") + " (Барнаул)\n\n" +
+            "Имя: " + payload.name + "\nТелефон: +" + phone + "\nСвязь: " + ({whatsapp: "WhatsApp", max: "MAX", telegram: "Telegram"}[payload.contact_method] || "Не указано") + (payload.contact_handle ? " " + payload.contact_handle : "") + "\nЖелаемое время: " + payload.pickup_time.replace("T", " ") + " (Барнаул)\n\n" +
             payload.items.map(function (line) { var dish = byId[line.id]; return dish.name + " × " + line.quantity + " — " + rub(dish.price * line.quantity) + (dish.w ? " (" + dish.w + ")" : ""); }).join("\n") +
             "\n\nПредварительно: " + rub(sum()) + "\nИтоговую стоимость, наличие и время подтверждает менеджер." +
             (payload.comment ? "\nКомментарий: " + payload.comment : "");
@@ -242,7 +265,7 @@
           result = await response.json();
           if (!response.ok || !result.order_id) throw new Error(result.error || "Не удалось сохранить заявку. Попробуйте ещё раз.");
         }
-        cart = {}; save(); render(); co.reset(); requestKey = null; requestBody = null;
+        cart = {}; save(); render(); co.reset(); co.querySelector(".contact-handle").hidden = true; requestKey = null; requestBody = null;
         co.style.display = "none"; drawer.classList.add("has-receipt");
         var confirmation = drawer.querySelector(".checkout-ok");
         confirmation.replaceChildren();

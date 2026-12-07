@@ -333,11 +333,11 @@ p { margin: 0; max-width: 62ch; text-wrap: pretty; }
 
 /* Локальная проверка самовывоза; не включается в production. */
 .pickup-info { padding-bottom: 32px; display: grid; gap: 12px; }
-.pickup-info__local, .checkout__local { padding: 12px; background: var(--cream-2); font-size: 14px; }
-.pickup-help summary { cursor: pointer; font-weight: 600; padding-block: 12px; }
+.pickup-help { background: var(--cream-2); padding: 4px 20px; }
+.pickup-help summary { cursor: pointer; font-weight: 600; padding-block: 14px; }
+.pickup-help[open] { padding-bottom: 18px; }
+.pickup-help > p { margin-top: 12px; }
 .pickup-help ol { padding-left: 24px; display: grid; gap: 8px; max-width: 70ch; }
-.checkout__local { display: none; }
-:is([data-local-pickup], [data-pickup-preview]) .checkout__local { display: block; }
 .checkout__note { font-size: 14px; line-height: 1.5; }
 .checkout-error { color: var(--red); }
 .field textarea { width: 100%; min-width: 0; resize: vertical; font: inherit; padding: 10px 14px; background: var(--cream); color: var(--ink); border: 1px solid var(--sage-2); }
@@ -345,9 +345,9 @@ p { margin: 0; max-width: 62ch; text-wrap: pretty; }
 :is([data-local-pickup], [data-pickup-preview]) .drawer__panel { display: flex; flex-direction: column; }
 :is([data-local-pickup], [data-pickup-preview]) .drawer__head { flex: none; }
 :is([data-local-pickup], [data-pickup-preview]) .drawer__body { flex: 0 1 auto; max-height: 32vh; min-height: 0; }
-:is([data-local-pickup], [data-pickup-preview]) .drawer__foot { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+:is([data-local-pickup], [data-pickup-preview]) .drawer__foot { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; align-content: start; gap: 12px; padding: 14px 20px 18px; }
 :is([data-local-pickup], [data-pickup-preview]) .drawer.has-receipt .drawer__body,
-:is([data-local-pickup], [data-pickup-preview]) .drawer.has-receipt .ways,
+:is([data-local-pickup], [data-pickup-preview]) .drawer.has-receipt .pickup-address,
 :is([data-local-pickup], [data-pickup-preview]) .drawer.has-receipt .total,
 :is([data-local-pickup], [data-pickup-preview]) .drawer.has-receipt .to-checkout { display: none; }
 .checkout-ok:focus { outline: 2px solid var(--brass); outline-offset: 4px; }
@@ -359,3 +359,17 @@ p { margin: 0; max-width: 62ch; text-wrap: pretty; }
 .checkout-ok summary { cursor: pointer; padding-block: 12px; font-weight: 600; }
 .checkout-ok details p { margin-top: 12px; }
 .pickup-email-preview { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 14px; padding: 12px; margin-top: 8px; background: var(--cream); }
+
+.pickup-address { margin: 0; font-size: 14px; line-height: 1.4; }
+:is([data-local-pickup], [data-pickup-preview]) .total { font-family: inherit; font-size: 16px; }
+:is([data-local-pickup], [data-pickup-preview]) .total span:last-child { font-size: 20px; font-weight: 600; }
+:is([data-local-pickup], [data-pickup-preview]) .to-checkout,
+:is([data-local-pickup], [data-pickup-preview]) .checkout button[type="submit"] { min-height: 44px; padding: 10px 16px; font-size: 15px; }
+:is([data-local-pickup], [data-pickup-preview]) .checkout { gap: 12px; align-content: start; }
+.contact-method { border: 0; padding: 0; margin: 0; min-width: 0; }
+.contact-method legend { font-size: 14px; font-weight: 600; color: var(--ink-2); margin-bottom: 6px; }
+.contact-method__options { display: flex; flex-wrap: wrap; gap: 6px; }
+.contact-method label { display: flex; align-items: center; gap: 7px; padding: 9px 10px; min-height: 44px; background: var(--cream); font-size: 14px; cursor: pointer; }
+.contact-method input { accent-color: var(--olive); width: 16px; height: 16px; }
+.contact-method label:has(input:checked) { background: var(--sage); }
+.contact-handle[hidden] { display: none; }
