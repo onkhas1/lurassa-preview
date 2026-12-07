@@ -331,45 +331,45 @@ p { margin: 0; max-width: 62ch; text-wrap: pretty; }
 @media (min-width: 1100px) { .top__book { display: inline-flex; } }
 .nav a { white-space: nowrap; }
 
-/* Локальная проверка самовывоза; не включается в production. */
-.pickup-info { padding-bottom: 32px; display: grid; gap: 12px; }
+/* Самовывоз: список → контакты → результат. Одна прокрутка, фиксированный итог. */
+.pickup-info { padding-bottom: 32px; }
 .pickup-help { background: var(--cream-2); padding: 4px 20px; }
 .pickup-help summary { cursor: pointer; font-weight: 600; padding-block: 14px; }
 .pickup-help[open] { padding-bottom: 18px; }
 .pickup-help > p { margin-top: 12px; }
 .pickup-help ol { padding-left: 24px; display: grid; gap: 8px; max-width: 70ch; }
-.checkout__note { font-size: 14px; line-height: 1.5; }
-.checkout-error { color: var(--red); }
-.field textarea { width: 100%; min-width: 0; resize: vertical; font: inherit; padding: 10px 14px; background: var(--cream); color: var(--ink); border: 1px solid var(--sage-2); }
-.field textarea:focus-visible { outline: 2px solid var(--brass); outline-offset: 1px; }
-:is([data-local-pickup], [data-pickup-preview]) .drawer__panel { display: flex; flex-direction: column; }
-:is([data-local-pickup], [data-pickup-preview]) .drawer__head { flex: none; }
-:is([data-local-pickup], [data-pickup-preview]) .drawer__body { flex: 0 1 auto; max-height: 32vh; min-height: 0; }
-:is([data-local-pickup], [data-pickup-preview]) .drawer__foot { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; align-content: start; gap: 12px; padding: 14px 20px 18px; }
-:is([data-local-pickup], [data-pickup-preview]) .drawer.has-receipt .drawer__body,
-:is([data-local-pickup], [data-pickup-preview]) .drawer.has-receipt .pickup-address,
-:is([data-local-pickup], [data-pickup-preview]) .drawer.has-receipt .total,
-:is([data-local-pickup], [data-pickup-preview]) .drawer.has-receipt .to-checkout { display: none; }
-.checkout-ok:focus { outline: 2px solid var(--brass); outline-offset: 4px; }
-.checkout-ok small { display: block; margin-top: 16px; }
-
-:is([data-local-pickup], [data-pickup-preview]) .drawer.has-receipt .drawer__foot { align-content: start; }
-
-.checkout-ok details { margin-top: 16px; }
-.checkout-ok summary { cursor: pointer; padding-block: 12px; font-weight: 600; }
-.checkout-ok details p { margin-top: 12px; }
-.pickup-email-preview { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 14px; padding: 12px; margin-top: 8px; background: var(--cream); }
-
+.drawer__panel { display: flex; flex-direction: column; }
+.drawer__head { flex: none; min-height: 76px; }
+.drawer__scroll { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.drawer__body { overflow: visible; padding: 0 20px 20px; }
+.drawer__foot { flex: none; display: grid; align-content: start; gap: 10px; padding: 14px 20px max(18px,env(safe-area-inset-bottom)); }
 .pickup-address { margin: 0; font-size: 14px; line-height: 1.4; }
-:is([data-local-pickup], [data-pickup-preview]) .total { font-family: inherit; font-size: 16px; }
-:is([data-local-pickup], [data-pickup-preview]) .total span:last-child { font-size: 20px; font-weight: 600; }
-:is([data-local-pickup], [data-pickup-preview]) .to-checkout,
-:is([data-local-pickup], [data-pickup-preview]) .checkout button[type="submit"] { min-height: 44px; padding: 10px 16px; font-size: 15px; }
-:is([data-local-pickup], [data-pickup-preview]) .checkout { gap: 12px; align-content: start; }
-.contact-method { border: 0; padding: 0; margin: 0; min-width: 0; }
-.contact-method legend { font-size: 14px; font-weight: 600; color: var(--ink-2); margin-bottom: 6px; }
-.contact-method__options { display: flex; flex-wrap: wrap; gap: 6px; }
-.contact-method label { display: flex; align-items: center; gap: 7px; padding: 9px 10px; min-height: 44px; background: var(--cream); font-size: 14px; cursor: pointer; }
-.contact-method input { accent-color: var(--olive); width: 16px; height: 16px; }
-.contact-method label:has(input:checked) { background: var(--sage); }
+.drawer .total { font-family: inherit; font-size: 15px; }
+.drawer .total span:last-child { font-size: 22px; font-weight: 600; }
+.drawer .btn { min-height: 46px; padding: 11px 16px; font-size: 15px; }
+.checkout { padding: 20px; gap: 18px; align-content: start; }
+.checkout__note { font-size: 13px; line-height: 1.5; color: var(--ink-2); }
+.checkout-error { color: var(--red); }
+.checkout-back { display: none; padding: 0 0 6px; background: none; border: 0; font: inherit; font-size: 13px; color: var(--olive); cursor: pointer; }
+.checkout-submit { display: none; }
+.drawer.is-checkout .checkout-submit { display: inline-flex; }
+.drawer.is-checkout .checkout-back { display: inline-block; }
+.drawer.is-checkout .drawer__body, .drawer.is-checkout .pickup-address { display: none; }
+.drawer.has-receipt .drawer__body, .drawer.has-receipt .checkout, .drawer.has-receipt .drawer__foot, .drawer.has-receipt .checkout-back { display: none; }
+.drawer .field input, .drawer .field select, .drawer .field textarea { width: 100%; min-width: 0; min-height: 48px; padding: 11px 12px; color: var(--ink); background-color: var(--cream); border: 1px solid var(--sage-2); border-radius: 4px; font: inherit; font-size: 16px; }
+.drawer .field select { appearance: none; padding-right: 32px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23494d3b' stroke-width='1.5'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; }
+.drawer .field textarea { resize: vertical; }
+.drawer .field :is(input,select,textarea):focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
 .contact-handle[hidden] { display: none; }
+.pickup-when { display: grid; grid-template-columns: minmax(0,1.3fr) minmax(0,1fr); gap: 12px; }
+.checkout-ok { padding: 32px 20px; }
+.checkout-ok:focus { outline: none; }
+.receipt-check { display: grid; place-items: center; width: 44px; height: 44px; margin-bottom: 20px; background: var(--sage); color: var(--olive); border-radius: 50%; font-size: 24px; }
+.checkout-ok h3 { font-family: var(--display); font-size: 30px; font-weight: 400; line-height: 1.2; margin-bottom: 12px; }
+.receipt-message { font-size: 17px; line-height: 1.5; max-width: 34ch; }
+.receipt-test { margin-top: 24px; padding: 12px 14px; background: var(--cream-2); font-size: 13px; line-height: 1.5; }
+.checkout-ok details { margin-top: 20px; }
+.checkout-ok summary { cursor: pointer; padding: 12px 0; font-weight: 600; font-size: 15px; }
+.checkout-ok h4 { margin: 20px 0 8px; font-family: inherit; font-size: 14px; font-weight: 600; }
+.receipt-telegram, .pickup-email-preview { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 14px; line-height: 1.55; padding: 14px; background: var(--cream-2); }
+.receipt-done { margin-top: 28px; width: 100%; }

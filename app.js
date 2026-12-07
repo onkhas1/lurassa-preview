@@ -115,7 +115,7 @@
       (replacement || body.querySelector(".qty button") || drawer.querySelector(".x")).focus();
     }
     drawer.querySelector(".total span:last-child").textContent = rub(sum());
-    drawer.querySelectorAll(".to-checkout, .checkout button[type=submit]").forEach(function (b) { b.disabled = !ids.length; });
+    drawer.querySelectorAll(".to-checkout, .checkout-submit").forEach(function (b) { b.disabled = !ids.length; });
   }
 
   var toastEl = null, toastT = 0;
@@ -176,14 +176,22 @@
     else if ((id = t.getAttribute("data-dec"))) { setQty(id, (cart[id] || 0) - 1); }
     else if (t.hasAttribute("data-open-cart")) { e.preventDefault(); openDrawer(); }
     else if (t.hasAttribute("data-close-cart")) { closeDrawer(); }
-    else if (t.classList.contains("to-checkout")) { drawer.classList.add("is-checkout"); var f = drawer.querySelector(".checkout input"); if (f) f.focus(); }
+    else if (t.classList.contains("to-checkout")) {
+      drawer.classList.add("is-checkout"); drawer.querySelector("#cart-title").textContent = "Контакты и время";
+      drawer.querySelector(".drawer__scroll").scrollTop = 0;
+      drawer.querySelector(".checkout input").focus();
+    } else if (t.classList.contains("checkout-back")) {
+      drawer.classList.remove("is-checkout"); drawer.querySelector("#cart-title").textContent = "Ваш заказ";
+      drawer.querySelector(".drawer__scroll").scrollTop = 0; drawer.querySelector(".to-checkout").focus();
+    }
   });
 
   var lastFocus = null;
   function openDrawer() {
     if (!drawer) return;
     lastFocus = document.activeElement;
-    drawer.classList.remove("has-receipt");
+    drawer.classList.remove("has-receipt", "is-checkout");
+    drawer.querySelector("#cart-title").textContent = "Ваш заказ";
     drawer.classList.add("is-open"); drawer.setAttribute("aria-hidden", "false");
     document.body.style.overflow = "hidden";
     renderDrawer();
@@ -199,6 +207,33 @@
   if (drawer) {
     drawer.querySelector(".drawer__bg").addEventListener("click", closeDrawer);
     var co = drawer.querySelector(".checkout");
+    var dateSelect = co.elements.pickup_date, timeSelect = co.elements.pickup_clock;
+    function localDate() { return new Intl.DateTimeFormat("sv-SE", {timeZone: "Asia/Barnaul", year:"numeric", month:"2-digit", day:"2-digit"}).format(new Date()); }
+    function setupPickupDates() {
+      var old = dateSelect.value, today = localDate();
+      dateSelect.replaceChildren();
+      for (var day = 0; day < 14; day++) {
+        var date = new Date(today + "T12:00:00+07:00"); date.setUTCDate(date.getUTCDate() + day);
+        var value = new Intl.DateTimeFormat("sv-SE", {timeZone:"Asia/Barnaul", year:"numeric",month:"2-digit",day:"2-digit"}).format(date);
+        var label = new Intl.DateTimeFormat("ru-RU", {timeZone:"Asia/Barnaul", day:"numeric",month:"long"}).format(date);
+        dateSelect.add(new Option((day===0 ? "Сегодня, " : day===1 ? "Завтра, " : "") + label, value));
+      }
+      if (Array.from(dateSelect.options).some(function (option) { return option.value===old; })) dateSelect.value=old;
+      syncPickupTime();
+    }
+    for (var minute=0; minute<24*60; minute+=15) {
+      var clock = String(Math.floor(minute/60)).padStart(2,"0")+":"+String(minute%60).padStart(2,"0");
+      timeSelect.add(new Option(clock,clock));
+    }
+    function syncPickupTime() {
+      Array.from(timeSelect.options).forEach(function (option) {
+        if (option.value) option.disabled = new Date(dateSelect.value+"T"+option.value+":00+07:00").getTime() <= Date.now();
+      });
+      if (timeSelect.selectedOptions[0] && timeSelect.selectedOptions[0].disabled) timeSelect.value="";
+      co.elements.pickup_time.value = timeSelect.value ? dateSelect.value+"T"+timeSelect.value : "";
+    }
+    dateSelect.addEventListener("change",syncPickupTime);timeSelect.addEventListener("change",syncPickupTime);
+    setupPickupDates();
     var phoneInput = co.elements.phone;
     function formatPhone() {
       var raw = phoneInput.value, digits = raw.replace(/\D/g, "");
@@ -224,12 +259,13 @@
     var requestKey = null, requestBody = null, pendingOrder = false;
     co.addEventListener("submit", async function (e) {
       e.preventDefault();
+      syncPickupTime();
       if (pendingOrder || !co.reportValidity()) return;
       if (!document.body.hasAttribute("data-local-pickup") && !document.body.hasAttribute("data-pickup-preview")) {
         co.style.display = "none"; drawer.querySelector(".checkout-ok").hidden = false;
         return;
       }
-      var error = co.querySelector(".checkout-error"), submit = co.querySelector("button[type=submit]");
+      var error = co.querySelector(".checkout-error"), submit = drawer.querySelector(".checkout-submit");
       var phone = co.elements.phone.value.replace(/\D/g, "");
       if (phone.length !== 11 || !/^[78]/.test(phone)) {
         error.textContent = "Укажите российский номер телефона из 11 цифр."; error.hidden = false; return;
@@ -265,24 +301,28 @@
           result = await response.json();
           if (!response.ok || !result.order_id) throw new Error(result.error || "Не удалось сохранить заявку. Попробуйте ещё раз.");
         }
-        cart = {}; save(); render(); co.reset(); co.querySelector(".contact-handle").hidden = true; requestKey = null; requestBody = null;
+        cart = {}; save(); render(); co.reset(); setupPickupDates(); co.querySelector(".contact-handle").hidden = true; requestKey = null; requestBody = null;
         co.style.display = "none"; drawer.classList.add("has-receipt");
         var confirmation = drawer.querySelector(".checkout-ok");
         confirmation.replaceChildren();
-        var title = document.createElement("b"); title.textContent = "Заявка отправлена.";
-        var description = document.createElement("span"); description.textContent = " Менеджер свяжется с вами, чтобы подтвердить заказ.";
-        var note = document.createElement("small"); note.textContent = "Локальная проверка №" + result.order_id + ": заявка сохранена на этом компьютере. Ресторан её не получил, менеджер звонить не будет.";
-        if (isPreview) note.textContent = "Тестовая заявка " + result.order_id + ". Ничего не отправлено и не сохранено на сервере. Ниже пример сообщений для менеджеров.";
-        confirmation.append(title, description, note);
+        drawer.querySelector("#cart-title").textContent = "Самовывоз";
+        var icon = document.createElement("span"); icon.className="receipt-check"; icon.setAttribute("aria-hidden","true"); icon.textContent="✓";
+        var title = document.createElement("h3"); title.textContent = "Заявка отправлена";
+        var description = document.createElement("p"); description.className="receipt-message"; description.textContent = "Менеджер свяжется с вами, чтобы подтвердить заказ.";
+        var note = document.createElement("p"); note.className="receipt-test";
+        note.textContent = isPreview ? "Тестовое оформление. Письмо и уведомление не отправлены." : "Локальная проверка. Ресторан не получил заявку.";
+        confirmation.append(icon,title,description,note);
         if (isPreview) {
           var sample = document.createElement("details"), label = document.createElement("summary");
           label.textContent = "Что получат менеджеры"; sample.append(label);
-          var telegram = document.createElement("p"); telegram.textContent = "Telegram: «Новая заявка на самовывоз. Полный заказ отправлен на рабочую почту».";
-          var emailLabel = document.createElement("p"); emailLabel.textContent = "Письмо на рабочую почту:";
+          var telegramLabel = document.createElement("h4"); telegramLabel.textContent="Уведомление в Telegram";
+          var telegram = document.createElement("p"); telegram.className="receipt-telegram"; telegram.textContent = "Новая заявка на самовывоз. Полный заказ отправлен на рабочую почту.";
+          var emailLabel = document.createElement("h4"); emailLabel.textContent = "Письмо на почту";
           var emailText = document.createElement("pre"); emailText.className = "pickup-email-preview"; emailText.textContent = emailPreview;
-          sample.append(telegram, emailLabel, emailText); confirmation.append(sample);
+          sample.append(telegramLabel,telegram,emailLabel,emailText); confirmation.append(sample);
         }
-        confirmation.hidden = false; confirmation.focus();
+        var done=document.createElement("button");done.type="button";done.className="btn receipt-done";done.textContent="Вернуться к меню";done.setAttribute("data-close-cart","");confirmation.append(done);
+        confirmation.hidden = false; drawer.querySelector(".drawer__scroll").scrollTop=0; confirmation.focus();
       } catch (failure) {
         error.textContent = failure.name === "AbortError" ? "Не получен ответ. Повторите отправку: повторная заявка не создастся." : failure.message;
         error.hidden = false;
