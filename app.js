@@ -239,7 +239,7 @@
     setupPickupDates();
     function makeChoice(select) {
       var field=select.closest(".field"), label=field.querySelector("label"), isTime=select===timeSelect;
-      var trigger=document.createElement("button"), panel=document.createElement("div"), key=select.id+"-choices";
+      var trigger=document.createElement("button"), panel=document.createElement("div"), key=select.id+"-choices", resetWheels=null;
       label.id=select.id+"-label";
       trigger.type="button";trigger.className="choice-trigger";trigger.id=select.id+"-trigger";
       trigger.setAttribute("role","combobox");trigger.setAttribute("aria-haspopup",isTime ? "dialog" : "listbox");trigger.setAttribute("aria-expanded","false");
@@ -264,35 +264,52 @@
       function open() {
         choices.forEach(function (choice) {choice.close();});
         if(select===dateSelect || isTime)syncPickupTime();
-        panel.hidden=false;trigger.setAttribute("aria-expanded","true");position();
+        panel.hidden=false;trigger.setAttribute("aria-expanded","true");position();if(resetWheels)resetWheels();
       }
       function setValue(value) { select.value=value;select.dispatchEvent(new Event("change",{bubbles:true}));refresh();close();trigger.focus(); }
       function refresh() {
         trigger.textContent=select.selectedOptions[0] ? select.selectedOptions[0].textContent : "Выберите";
-        trigger.classList.toggle("is-placeholder",!select.value);panel.replaceChildren();
+        trigger.classList.toggle("is-placeholder",!select.value);panel.replaceChildren();resetWheels=null;
         var available=Array.from(select.options).filter(function(option){return option.value && !option.disabled;});
         if(isTime && available.length) {
           var initial=select.value || available[0].value;
           var heading=document.createElement("p");heading.className="clock-title";heading.textContent="Время самовывоза";
           var columns=document.createElement("div");columns.className="clock-columns";
-          var inputs=[];
-          ["Часы","Минуты"].forEach(function(text,index){
-            var unit=document.createElement("label"),caption=document.createElement("span"),input=document.createElement("input");
-            caption.textContent=text;input.type="number";input.inputMode="numeric";input.min=index===0 ? "11" : "0";input.max=index===0 ? "23" : "59";input.step="1";
-            input.value=initial.split(":")[index];input.setAttribute("aria-label",text);input.setAttribute("form","pickup-clock-editor");
-            unit.append(caption,input);columns.append(unit);inputs.push(input);
-          });
+          var availableHours=Array.from(new Set(available.map(function(option){return option.value.slice(0,2);}))), hour=initial.slice(0,2),minute=initial.slice(3);
+          var minuteWheel;
+          function makeWheel(title,values,selected,onChange){
+            var unit=document.createElement("div"),caption=document.createElement("p"),wheel=document.createElement("div");
+            unit.className="clock-unit";caption.className="clock-caption";caption.textContent=title;
+            wheel.className="clock-wheel";wheel.tabIndex=0;wheel.setAttribute("role","listbox");wheel.setAttribute("aria-label",title);
+            var current=selected,entries=values.slice(),row=44;
+            function mark(value){current=value;Array.from(wheel.children).forEach(function(option){option.setAttribute("aria-selected",String(option.dataset.value===value));});wheel.setAttribute("aria-activedescendant",key+"-"+(title==="Часы"?"hour":"minute")+"-"+value);}
+            function align(){wheel.scrollTop=Math.max(0,entries.indexOf(current))*row;}
+            function fill(next,value){
+              entries=next.slice();current=entries.includes(value)?value:entries[0];wheel.replaceChildren();
+              entries.forEach(function(value){var option=document.createElement("div");option.className="clock-wheel__option";option.setAttribute("role","option");option.dataset.value=value;option.id=key+"-"+(title==="Часы"?"hour":"minute")+"-"+value;option.textContent=value;
+                option.addEventListener("click",function(){wheel.scrollTo({top:entries.indexOf(value)*row,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});});wheel.append(option);});
+              mark(current);align();
+            }
+            wheel.addEventListener("scroll",function(){var value=entries[Math.max(0,Math.min(entries.length-1,Math.round(wheel.scrollTop/row)))];if(value && value!==current){mark(value);onChange(value);}},{passive:true});
+            wheel.addEventListener("keydown",function(event){
+              var index=entries.indexOf(current),next=index;
+              if(event.key==="ArrowDown")next=index+1;else if(event.key==="ArrowUp")next=index-1;else if(event.key==="Home")next=0;else if(event.key==="End")next=entries.length-1;else return;
+              event.preventDefault();var value=entries[Math.max(0,Math.min(entries.length-1,next))];mark(value);align();onChange(value);
+            });
+            fill(values,selected);unit.append(caption,wheel);columns.append(unit);
+            return {fill:fill,align:align,value:function(){return current;},element:wheel};
+          }
+          function minutesFor(value){return available.filter(function(option){return option.value.slice(0,2)===value;}).map(function(option){return option.value.slice(3);});}
+          var hourWheel=makeWheel("Часы",availableHours,hour,function(value){hour=value;if(minuteWheel){minuteWheel.fill(minutesFor(hour),minute);minute=minuteWheel.value();}});
+          minuteWheel=makeWheel("Минуты",minutesFor(hour),minute,function(value){minute=value;});
+          resetWheels=function(){hourWheel.align();minuteWheel.align();};
           var error=document.createElement("p");error.className="clock-error";error.hidden=true;error.setAttribute("role","alert");
           var apply=document.createElement("button");apply.type="button";apply.className="btn clock-apply";apply.textContent="Выбрать время";
-          function applyTime(){
-            var hour=Number(inputs[0].value),minute=Number(inputs[1].value);
-            if(!inputs[0].value || !inputs[1].value || !Number.isInteger(hour) || hour<11 || hour>23 || !Number.isInteger(minute) || minute<0 || minute>59){error.textContent="Часы: 11–23. Минуты: 00–59.";error.hidden=false;position();return;}
-            var value=String(hour).padStart(2,"0")+":"+String(minute).padStart(2,"0");
+          apply.addEventListener("click",function(){
+            var value=hourWheel.value()+":"+minuteWheel.value();
             if(new Date(dateSelect.value+"T"+value+":00+07:00").getTime()<=Date.now()){error.textContent="Это время уже прошло. Выберите более позднее.";error.hidden=false;position();return;}
             setValue(value);
-          }
-          apply.addEventListener("click",applyTime);
-          inputs.forEach(function(input){input.addEventListener("keydown",function(event){if(event.key==="Enter"){event.preventDefault();applyTime();}});});
+          });
           panel.append(heading,columns,error,apply);
         } else if(!isTime) {
           available.forEach(function(option){
@@ -306,7 +323,7 @@
       trigger.addEventListener("click",function(){if(panel.hidden)open();else close();});
       trigger.addEventListener("keydown",function(event){
         if(event.key==="Escape" && !panel.hidden){event.preventDefault();event.stopPropagation();close();}
-        if(event.key==="ArrowDown" || event.key==="ArrowUp"){event.preventDefault();open();var options=panel.querySelectorAll(isTime ? "input" : "button");if(options.length)options[event.key==="ArrowUp" ? options.length-1 : 0].focus();}
+        if(event.key==="ArrowDown" || event.key==="ArrowUp"){event.preventDefault();open();var options=panel.querySelectorAll(isTime ? ".clock-wheel" : "button");if(options.length)options[event.key==="ArrowUp" ? options.length-1 : 0].focus();}
       });
       panel.addEventListener("keydown",function(event){
         if(event.key==="Escape"){event.preventDefault();event.stopPropagation();close();trigger.focus();return;}
@@ -330,19 +347,31 @@
     function formatPhone() {
       var raw = phoneInput.value, digits = raw.replace(/\D/g, "");
       if (!digits) { phoneInput.value = ""; return; }
-      if (/^\s*\+7/.test(raw) || (digits.length > 10 && /^[78]/.test(digits))) digits = digits.slice(1);
+      var hasPrefix = /^\s*\+7/.test(raw) || (/^[78]/.test(digits) && digits.length <= 11);
+      if (hasPrefix) digits = digits.slice(1);
       var national = digits.slice(0, 10);
       var formatted = "+7 " + national.slice(0, 3);
       if (national.length > 3) formatted += " " + national.slice(3, 6);
       if (national.length > 6) formatted += "-" + national.slice(6, 8);
       if (national.length > 8) formatted += "-" + national.slice(8, 10);
       var before = raw.slice(0, phoneInput.selectionStart == null ? raw.length : phoneInput.selectionStart).replace(/\D/g, "").length;
-      if (raw.startsWith("+7") || (raw.replace(/\D/g, "").length > 10 && /^[78]/.test(raw.replace(/\D/g, "")))) before = Math.max(0, before - 1);
+      if (hasPrefix) before = Math.max(0, before - 1);
       phoneInput.value = formatted;
       var target = 3, seen = 0;
       while (target < formatted.length && seen < before) { if (/\d/.test(formatted[target])) seen++; target++; }
       if (document.activeElement === phoneInput) phoneInput.setSelectionRange(target, target);
     }
+    phoneInput.addEventListener("beforeinput", function(event) {
+      if (event.inputType==="insertText" && /^[78]$/.test(event.data || "") && /^\+7\s*$/.test(phoneInput.value)) {
+        event.preventDefault();phoneInput.value="+7 ";phoneInput.setSelectionRange(3,3);
+      }
+    });
+    phoneInput.addEventListener("paste", function(event) {
+      var text=event.clipboardData && event.clipboardData.getData("text"),digits=(text || "").replace(/\D/g, "");
+      if (digits.length===10 || (digits.length===11 && /^[78]/.test(digits))) {
+        event.preventDefault();phoneInput.value=text;phoneInput.setSelectionRange(text.length,text.length);formatPhone();phoneInput.setSelectionRange(phoneInput.value.length,phoneInput.value.length);
+      }
+    });
     phoneInput.addEventListener("input", formatPhone);
     phoneInput.addEventListener("blur", formatPhone);
     co.addEventListener("change", function (event) {
